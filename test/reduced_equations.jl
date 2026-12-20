@@ -812,7 +812,7 @@ control_pode(w, t, q, p, params) = (collect(q); nothing)
 end
 
 @testset "claim:vlasov:reduced-hamiltonian-system" begin
-    # The reduced field `ż = J₂ Aᵀ ∇H(Az)` of a symplectic basis is the reduced Hamiltonian
+    # The reduced field `ż = J₂ Aᵀ ∇H(Az)` of a PSD basis is the reduced Hamiltonian
     # system `ż = A⁺ J₃ ∇H(Az)`, with `A⁺` the symplectic inverse that `project` applies. Both
     # sides are package outputs, in `Rational{BigInt}`, so the comparison is exact. The claim
     # needs no hypothesis but differentiability, which the quadratic `H(x) = ½xᵀMx` meets, so no
