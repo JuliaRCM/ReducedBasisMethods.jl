@@ -16,6 +16,12 @@ is written up below, newest first.
 
 ### Added
 
+- **ExplicitImports quality checks run on `ReducedBasisMethods` and `ReducedBasisMethodsMakieExt`.**
+  `test/quality/explicit_imports.jl` runs `test_explicit_imports` in the `core` group, with
+  `no_implicit_imports = false` while implicit `using` statements remain, and named ignore tuples
+  for non-public `HDF5.H5DataStore` and `LinearAlgebra.LAPACK.gesvd!`. `ExplicitImports` (`"1.15"`)
+  joins `test/Project.toml`. Tests only: no source or extension file changes.
+
 - **Eight `claim:<id>` testsets test the claims of Formal's registry on the package's output, in
   exact arithmetic.** `test/projection.jl` holds `claim:sae:cotangent-lift-symplectic`,
   `claim:sae:cotangent-lift-left-inverse`, `claim:sae:cotangent-lift-inverse-poisson`,
