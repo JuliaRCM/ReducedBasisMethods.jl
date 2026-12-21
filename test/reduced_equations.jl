@@ -7,6 +7,9 @@
 # are dense — `J_N`, `J_k` and `A = Matrix(<the problem's basis>)` — and use no `project`, no
 # `lift` and no blockwise helper of the package.
 #
+# The `claim:` testset at the end compares the field with `project` and `lift` instead: its claim
+# states the reduced system through the symplectic inverse that `project` applies.
+#
 
 using ForwardDiff
 using GeometricIntegrators
@@ -805,5 +808,35 @@ control_pode(w, t, q, p, params) = (collect(q); nothing)
                 end
             end
         end
+    end
+end
+
+@testset "claim:vlasov:reduced-hamiltonian-system" begin
+    # The reduced field `ż = J₂ Aᵀ ∇H(Az)` of a PSD basis is the reduced Hamiltonian
+    # system `ż = A⁺ J₃ ∇H(Az)`, with `A⁺` the symplectic inverse that `project` applies. Both
+    # sides are package outputs, in `Rational{BigInt}`, so the comparison is exact. The claim
+    # needs no hypothesis but differentiability, which the quadratic `H(x) = ½xᵀMx` meets, so no
+    # case fails: the bases whose `Φ` or `(Φ, Ψ)` break the symplectic conditions are cases where
+    # it holds too.
+    local Q = Rational{BigInt}
+    local J₃ = symplectic_form(Q, 3)
+    local M = Q[2(i == j) + (abs(i - j) == 1) for i in 1:6, j in 1:6]
+    local gradient! = (g, t, x, params) -> mul!(g, M, x)
+    local a₁, a₂ = Q[3 // 5, 4 // 5, 0], Q[0, 0, 1]
+    local basis(alg, Φ, Ψ = nothing) = ReducedBasis(
+        alg, NamedTuple(), testparamspace(), Q[1, 1], Φ, Ψ)
+    local bases = (
+        # a cotangent lift with `ΦᵀΦ = I`, and one without it
+        basis(CotangentLiftSVD(), [a₁ a₂]),
+        basis(CotangentLiftEVD(), Q[1 1; 0 1; 0 0]),
+        # a complex SVD with `ΦᵀΦ + ΨᵀΨ = I` and `ΦᵀΨ = ΨᵀΦ`, and one with `ΦᵀΨ ≠ ΨᵀΦ`
+        basis(ComplexSVD(), [3 // 5 * a₁ 5 // 13 * a₂], [4 // 5 * a₁ 12 // 13 * a₂]),
+        basis(ComplexSVD(), Q[3//5 0; 0 0; 0 0], Q[0 1; 4//5 0; 0 0]))
+    local z = Q[1, -2, 3, 1 // 2]
+    for b in bases
+        local prob = reduced_ode(b, gradient!, (Q(0), Q(1)), Q(1 // 10), z)
+        local ż = zeros(Q, 4)
+        equation(prob).v(ż, Q(0), z, NullParameters())
+        @test ż == project(b, J₃ * (M * lift(b, z)))
     end
 end

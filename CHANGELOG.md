@@ -14,6 +14,22 @@ is written up below, newest first.
 
 ## [Unreleased]
 
+### Added
+
+- **Eight `claim:<id>` testsets test the claims of Formal's registry on the package's output, in
+  exact arithmetic.** `test/projection.jl` holds `claim:sae:cotangent-lift-symplectic`,
+  `claim:sae:cotangent-lift-left-inverse`, `claim:sae:cotangent-lift-inverse-poisson`,
+  `claim:sae:cotangent-lift-inverse-transpose`, `claim:vlasov:symplectic-left-inverse`,
+  `claim:vlasov:cotangent-lift-symplectic` and `claim:vlasov:complex-svd-symplectic`;
+  `test/reduced_equations.jl` holds `claim:vlasov:reduced-hamiltonian-system`. They test the
+  cotangent lift, the complex SVD, `project` as the symplectic inverse `A⁺ = Aᵀ`, and the reduced
+  field of `reduced_ode`, on bases with `N = 3` and `k = 2` in `Rational{BigInt}`, with `==` and
+  `!=`. Six testsets each hold a case where the claim's hypotheses hold and one where a hypothesis
+  fails: a `Φ` whose columns are not orthonormal, or a complex SVD that breaks
+  `ΦᵀΦ + ΨᵀΨ = I` or `ΦᵀΨ = ΨᵀΦ` alone. The inverse-transpose claim and the reduced field have no
+  hypothesis that can fail, so their testsets check the claim again on a `Φ` whose columns are not
+  orthonormal. Tests only: no source file changes.
+
 ### Changed
 
 - **The tests accept the latest `GeometricBrackets` and `GeometricIntegrators`.** In

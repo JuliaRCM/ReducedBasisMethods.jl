@@ -272,3 +272,102 @@ end
         BLAS.set_num_threads(threads)
     end
 end
+
+# The `claim:<id>` testsets below test statements of Formal's claim registry on the package's
+# output. They run in `Rational{BigInt}`, which `Matrix(b)` and `project` take, so every
+# comparison is exact: `==` where the claim's hypotheses hold and `!=` where one fails. The bases
+# have `N = 3` and `k = 2`; the columns `a₁ = (3/5, 4/5, 0)` and `a₂ = (0, 0, 1)` are orthonormal.
+const Q = Rational{BigInt}
+const J₃ = symplectic_form(Q, 3)
+const J₂ = symplectic_form(Q, 2)
+const I₆ = Matrix{Q}(I, 6, 6)
+const I₄ = Matrix{Q}(I, 4, 4)
+const a₁ = Q[3 // 5, 4 // 5, 0]
+const a₂ = Q[0, 0, 1]
+
+# A basis from its fields. The snapshot constructor takes `Float32` and `Float64` only, and the
+# claims are about the assembled `A` and `project`, not about the decomposition that finds `Φ`.
+# `Λ = [1, 1]` is a placeholder that no claim reads.
+function claim_basis(alg, Φ, Ψ = nothing)
+    ReducedBasis(alg, NamedTuple(), testparamspace(), Q[1, 1], Φ, Ψ)
+end
+
+# `AᵀJ₃A == J₂`: the `6 × 4` matrix `A` is symplectic.
+is_symplectic(A) = transpose(A) * J₃ * A == J₂
+
+# Cotangent lifts: `Φ` with orthonormal columns, `ΦᵀΦ = I` (`lift_orthonormal`), and `Φ` without
+# them, `ΦᵀΦ ≠ I` (`lift_general`).
+const lift_orthonormal = claim_basis(CotangentLiftSVD(), [a₁ a₂])
+const lift_general = claim_basis(CotangentLiftEVD(), Q[1 1; 0 1; 0 0])
+
+# Complex-SVD bases `[Φ -Ψ; Ψ Φ]`, against the conditions `ΦᵀΦ + ΨᵀΨ = I` and `ΦᵀΨ = ΨᵀΦ`:
+# `svd_conditions` meets both, `svd_asymmetric` breaks only the second, `svd_unnormalised` only
+# the first. The columns of `svd_conditions` are `(c_j + i s_j) a_j` with `(c₁, s₁) = (3/5, 4/5)`
+# and `(c₂, s₂) = (5/13, 12/13)`, so that `Ψ ≠ 0` and `ΦᵀΨ` is diagonal.
+const svd_conditions = claim_basis(
+    ComplexSVD(), [3 // 5 * a₁ 5 // 13 * a₂], [4 // 5 * a₁ 12 // 13 * a₂])
+const svd_asymmetric = claim_basis(ComplexSVD(), Q[3//5 0; 0 0; 0 0], Q[0 1; 4//5 0; 0 0])
+const svd_unnormalised = claim_basis(
+    ComplexSVD(), 2 .* [3 // 5 * a₁ 5 // 13 * a₂], [4 // 5 * a₁ 12 // 13 * a₂])
+
+@testset "claim:sae:cotangent-lift-symplectic" begin
+    # `ΦᵀΦ = I` makes `diag(Φ, Φ)` symplectic.
+    @test is_symplectic(Matrix(lift_orthonormal))
+    # Without the hypothesis the claim fails.
+    @test !is_symplectic(Matrix(lift_general))
+end
+
+@testset "claim:sae:cotangent-lift-left-inverse" begin
+    # `ΦᵀΦ = I` makes the symplectic inverse `A⁺` that `project` applies a left inverse of `A`.
+    @test project(lift_orthonormal, Matrix(lift_orthonormal)) == I₄
+    # Without the hypothesis the claim fails.
+    @test project(lift_general, Matrix(lift_general)) != I₄
+end
+
+@testset "claim:sae:cotangent-lift-inverse-poisson" begin
+    # `ΦᵀΦ = I` makes `A⁺` Poisson: `A⁺J₃A⁺ᵀ = J₂`.
+    P = project(lift_orthonormal, I₆)
+    @test P * J₃ * transpose(P) == J₂
+    # Without the hypothesis the claim fails.
+    Pg = project(lift_general, I₆)
+    @test Pg * J₃ * transpose(Pg) != J₂
+end
+
+@testset "claim:sae:cotangent-lift-inverse-transpose" begin
+    # The symplectic inverse `J₂ᵀAᵀJ₃` of `A = diag(Φ, Φ)` is `Aᵀ`, and `project` applies it.
+    # The claim has no hypothesis, so no case fails: `lift_general`, whose `Φ` has no orthonormal
+    # columns, is a second case where it holds.
+    for b in (lift_orthonormal, lift_general)
+        A = Matrix(b)
+        P = project(b, I₆)
+        @test P == transpose(A)
+        @test P == transpose(J₂) * transpose(A) * J₃
+    end
+end
+
+@testset "claim:vlasov:symplectic-left-inverse" begin
+    # A symplectic `A` has `A⁺A = I`: the cotangent lift with `ΦᵀΦ = I` and the complex SVD that
+    # meets both conditions.
+    for b in (lift_orthonormal, svd_conditions)
+        @test project(b, Matrix(b)) == I₄
+    end
+    # A basis that is not symplectic has `A⁺A ≠ I`.
+    for b in (lift_general, svd_asymmetric, svd_unnormalised)
+        @test project(b, Matrix(b)) != I₄
+    end
+end
+
+@testset "claim:vlasov:cotangent-lift-symplectic" begin
+    # `ΦᵀΦ = I` makes the cotangent-lift matrix `[Φ 0; 0 Φ]` symplectic.
+    @test is_symplectic(Matrix(lift_orthonormal))
+    # Without the hypothesis the claim fails.
+    @test !is_symplectic(Matrix(lift_general))
+end
+
+@testset "claim:vlasov:complex-svd-symplectic" begin
+    # `ΦᵀΦ + ΨᵀΨ = I` and `ΦᵀΨ = ΨᵀΦ` make `[Φ -Ψ; Ψ Φ]` symplectic.
+    @test is_symplectic(Matrix(svd_conditions))
+    # Each condition fails alone, and the claim fails with it.
+    @test !is_symplectic(Matrix(svd_asymmetric))
+    @test !is_symplectic(Matrix(svd_unnormalised))
+end
