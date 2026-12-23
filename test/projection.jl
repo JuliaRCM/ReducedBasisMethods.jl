@@ -268,6 +268,14 @@ end
     @test min_allocated(collect, randn(16)) > 0
     @test min_allocated(3, collect, randn(16)) > 0
 
+    # Invalid repeat count: `n < 1` throws before invoking `f`.
+    rejected = CountingAlloc(0, (1,))
+    @test_throws r"^ArgumentError: min_allocated requires n >= 1" min_allocated(
+        0, rejected, sink)
+    @test_throws r"^ArgumentError: min_allocated requires n >= 1" min_allocated(
+        -1, rejected, sink)
+    @test rejected.calls == 0
+
     # Warm-up exclusion: call 1 allocates, call 2 does not; `n = 1` discards the warm-up reading.
     warmup = CountingAlloc(0, (1,))
     bytes = min_allocated(1, warmup, sink)
