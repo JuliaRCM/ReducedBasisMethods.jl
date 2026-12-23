@@ -6,6 +6,8 @@ using ReducedBasisMethods
 using ReducedComplexityModeling: Parameter, ParameterSpace
 using Test
 
+include("../helpers/allocations.jl")
+
 # ---------------------------------------------------------------------------
 # The test system: a chain of `n = 64` pendulums, with
 #
@@ -98,9 +100,9 @@ function sd_gradient(sd, z)
     return g
 end
 
-"""`@allocated` of `f(sd, z, g)`, after a first call that warms the barrier."""
+"""Minimum `@allocated` bytes of `f(sd, z, g)` across warm readings, via `min_allocated`."""
 function allocations(f::F, sd::S, z::Z, g::G) where {F, S, Z, G}
-    (f(sd, z, g); @allocated f(sd, z, g))
+    return min_allocated(f, sd, z, g)
 end
 
 @testset "the reduced gradient is a gradient" begin

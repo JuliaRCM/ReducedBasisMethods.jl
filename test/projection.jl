@@ -4,6 +4,7 @@ using ReducedBasisMethods
 using ReducedComplexityModeling: project
 using Test
 
+include("helpers/allocations.jl")
 include("helpers/spectra.jl")
 
 Random.seed!(41)
@@ -224,11 +225,100 @@ end
     end
 end
 
-# A concrete barrier: the arguments' types are known, and the call before the measurement warms
-# the method.
-allocations(f::F, b::B, x::X) where {F, B, X} = (f(b, x); @allocated f(b, x))
+# A concrete barrier that delegates to `min_allocated` over ten warm repeats.
+allocations(f::F, b::B, x::X) where {F, B, X} = min_allocated(10, f, b, x)
 function lift_output(b, Z)
     similar(b.Φ, promote_type(eltype(b.Φ), eltype(Z)), 2size(b.Φ, 1), size(Z, 2))
+end
+
+mutable struct CountingAlloc{T <: Tuple}
+    calls::Int
+    alloc_on::T
+end
+
+function (c::CountingAlloc)(sink)
+    c.calls += 1
+    if c.calls in c.alloc_on
+        v = Vector{Int}(undef, 16)
+        v[1] = c.calls
+        sink[] = v
+    else
+        sink[][1] = c.calls
+    end
+    return nothing
+end
+
+function kw_alloc_probe(sink, seen; n, allocate::Bool)
+    seen[] = n
+    if allocate
+        v = Vector{Int}(undef, n)
+        v[1] = n
+        sink[] = v
+    else
+        sink[][1] = n
+    end
+    return nothing
+end
+
+@testset "min_allocated" begin
+    sink = Ref(zeros(Int, 16))
+    seen = Ref(0)
+
+    # Positive control: an always-allocating call reads > 0 for both the default and explicit `n`.
+    @test min_allocated(collect, randn(16)) > 0
+    @test min_allocated(3, collect, randn(16)) > 0
+
+    # Warm-up exclusion: call 1 allocates, call 2 does not; `n = 1` discards the warm-up reading.
+    warmup = CountingAlloc(0, (1,))
+    bytes = min_allocated(1, warmup, sink)
+    @test warmup.calls == 2
+    if Base.JLOptions().code_coverage == 0
+        @test bytes == 0
+    end
+
+    # Spike rejection: spikes on the first and last measured calls do not mask a clean reading.
+    spiky = CountingAlloc(0, (1, 2, 4, 5, 6))
+    bytes = min_allocated(spiky, sink)
+    @test spiky.calls == 6
+    if Base.JLOptions().code_coverage == 0
+        @test bytes == 0
+    end
+
+    # Default `n = 5` reaches the fifth measured call (call 6 overall).
+    late = CountingAlloc(0, (1, 2, 3, 4, 5))
+    bytes = min_allocated(late, sink)
+    @test late.calls == 6
+    if Base.JLOptions().code_coverage == 0
+        @test bytes == 0
+    end
+
+    # Explicit `n`: `n = 2` stops at call 3 (all allocating), while `n = 3` reaches call 4 (0 B).
+    exact = CountingAlloc(0, (1, 2, 3))
+    @test min_allocated(2, exact, sink) > 0
+    @test exact.calls == 3
+    exact.calls = 0
+    bytes = min_allocated(3, exact, sink)
+    @test exact.calls == 4
+    if Base.JLOptions().code_coverage == 0
+        @test bytes == 0
+    end
+
+    # Keyword forwarding (including a keyword named `n`, which does not collide with positional `n`).
+    bytes = min_allocated(kw_alloc_probe, sink, seen; n = 7, allocate = false)
+    @test seen[] == 7
+    if Base.JLOptions().code_coverage == 0
+        @test bytes == 0
+    end
+    @test min_allocated(kw_alloc_probe, sink, seen; n = 16, allocate = true) > 0
+    @test seen[] == 16
+
+    bytes = min_allocated(3, kw_alloc_probe, sink, seen; n = 9, allocate = false)
+    @test seen[] == 9
+    if Base.JLOptions().code_coverage == 0
+        @test bytes == 0
+    end
+    @test min_allocated(3, kw_alloc_probe, sink, seen; n = 16, allocate = true) > 0
+    @test seen[] == 16
 end
 
 @testset "Projection allocation" begin
@@ -247,7 +337,7 @@ end
                     b = ReducedBasis(
                         alg, randn(T, 2N, 20), NamedTuple(), testparamspace(); k = 5)
                     X = randn(T, 2N, 3)
-                    push!(bytes, minimum(allocations(project, b, X) for _ in 1:10))
+                    push!(bytes, allocations(project, b, X))
                 end
                 @test abs(last(bytes) - first(bytes)) ≤ 2048
             end
@@ -259,8 +349,8 @@ end
                 b = ReducedBasis(
                     alg, randn(T, 2N, 20), NamedTuple(), testparamspace(); k = 5)
                 Z = randn(T, 10, 3)
-                bytes = minimum(allocations(lift, b, Z) for _ in 1:10)
-                output_bytes = minimum(allocations(lift_output, b, Z) for _ in 1:10)
+                bytes = allocations(lift, b, Z)
+                output_bytes = allocations(lift_output, b, Z)
                 @test bytes ≤ output_bytes + 2048
             end
         end

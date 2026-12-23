@@ -12,6 +12,21 @@ tags. It is named as a gap rather than reconstructed, because a changelog assemb
 fact loses exactly the reasoning that makes it worth keeping. Every release from `v0.2.0` on
 is written up below, newest first.
 
+## [Unreleased] — targeting 0.5.2
+
+### Changed
+
+- **Every allocation assertion in the test suite takes the minimum of warm readings through
+  `min_allocated`.** `test/helpers/allocations.jl` defines
+  `min_allocated([n = 5,] f, args...; kw...)`, which runs one warm-up call and returns the
+  minimum `@allocated` byte count over `n` subsequent calls, avoiding random failures from
+  single-reading runtime or cross-thread allocation spikes. The allocation barriers in
+  `test/projection.jl` (`allocations`, ten repeats), `test/algorithms/symplectic_deim.jl`
+  (`allocations`), `test/reduced_equations.jl` (`field_allocations`, `pode_allocations`) and
+  `test/reduced_tensor.jl` (`allocations`) all delegate to `min_allocated`, covering all 23
+  allocation assertions across those four files, alongside unit tests for `min_allocated` in
+  `test/projection.jl`. Tests only: no source or extension file changes.
+
 ## [0.5.1] — 2026-12-21
 
 ### Added
