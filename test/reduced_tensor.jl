@@ -5,6 +5,8 @@ using Random
 using ReducedBasisMethods
 using Test
 
+include("helpers/allocations.jl")
+
 # The width-`w` periodic neighbourhood test of `J` around `I`, written from the wrapped offsets by
 # hand and never through `stencil_indices`, so that a defect in the stencil cannot reach the
 # reference and the code under test together.
@@ -47,9 +49,9 @@ end
 
 bound(::Type{DT}, R) where {DT} = sqrt(eps(DT)) * maximum(abs, R)
 
-# The allocations of the second call of `f(a, b)`, behind a barrier that specialises on every
-# argument, so that only the call itself is measured.
-allocations(f::F, a::A, b::B) where {F, A, B} = (f(a, b); @allocated f(a, b))
+# The minimum warm allocations of `f(a, b)`, behind a barrier that specialises on every argument
+# and delegates to `min_allocated`.
+allocations(f::F, a::A, b::B) where {F, A, B} = min_allocated(f, a, b)
 
 @testset "ReducedTensor" begin
     @testset "the reduced operator is the hand projection" begin

@@ -19,6 +19,7 @@ using ReducedBasisMethods
 using ReducedComplexityModeling: project
 using Test
 
+include("helpers/allocations.jl")
 include("helpers/spectra.jl")
 
 # The half-dimension: the lifted state is `2N` long, and a cotangent-lift basis is `N × k`.
@@ -179,22 +180,23 @@ end
 pode_state(sol, n) = vcat(sol.q[n], sol.p[n])
 
 """
-`@allocated` of one call of the ordinary field, after a warm call, through a fixed-arity barrier
-whose arguments have concrete types.
+Minimum `@allocated` bytes of calling the ordinary field across warm readings, through a
+fixed-arity barrier whose arguments have concrete types.
 """
 function field_allocations(v::V, w::W, t::TT, z::Z, params::P) where {V, W, TT, Z, P}
-    v(w, t, z, params)
-    return @allocated v(w, t, z, params)
+    return min_allocated(v, w, t, z, params)
 end
 
 "The positive control of that barrier: a callable of the same shape that must allocate."
 control_field(w, t, z, params) = (collect(z); nothing)
 
-"`@allocated` of one call of a partitioned field, through its own fixed-arity barrier."
+"""
+Minimum `@allocated` bytes of calling a partitioned field across warm readings, through its
+own fixed-arity barrier.
+"""
 function pode_allocations(
         v::V, w::W, t::TT, q::Q, p::P, params::PA) where {V, W, TT, Q, P, PA}
-    v(w, t, q, p, params)
-    return @allocated v(w, t, q, p, params)
+    return min_allocated(v, w, t, q, p, params)
 end
 
 "The positive control of the partitioned barrier."
