@@ -7,9 +7,9 @@
 [![Coverage](https://codecov.io/gh/JuliaGNI/ReducedBasisMethods.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/JuliaGNI/ReducedBasisMethods.jl)
 
 This package implements structure-preserving reduced basis methods for Hamiltonian and dynamical
-systems, including proper orthogonal decomposition (`PODSVD`, `PODEVD`), symplectic proper
-symplectic decomposition (`CotangentLiftSVD`, `CotangentLiftEVD`, `ComplexSVD`), empirical
-interpolation (`SymplecticDEIM`), and reduced equation emission (`reduced_ode`, `reduced_pode`) for
+systems, including proper orthogonal decomposition (`PODSVD`, `PODEVD`), proper symplectic
+decomposition (`CotangentLiftSVD`, `CotangentLiftEVD`, `ComplexSVD`), empirical interpolation
+(`SymplecticDEIM`), and reduced equation emission (`reduced_ode`, `reduced_pode`) for
 [GeometricEquations.jl](https://github.com/JuliaGNI/GeometricEquations.jl).
 
 ## Example: Symplectic vs. POD Reduction of a Nonlinear Wave

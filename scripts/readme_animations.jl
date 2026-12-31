@@ -9,7 +9,6 @@
 
 using CairoMakie
 using GeometricIntegrators
-using LinearAlgebra
 using ReducedBasisMethods
 using ReducedComplexityModeling: Parameter, ParameterSpace, project
 
@@ -60,10 +59,10 @@ function parse_args(args)
     i = 1
     while i <= length(args)
         if args[i] == "--results-dir" && i < length(args)
-            results_dir = args[i + 1]
+            results_dir = String(args[i + 1])
             i += 2
         elseif startswith(args[i], "--results-dir=")
-            results_dir = split(args[i], "="; limit = 2)[2]
+            results_dir = String(split(args[i], "="; limit = 2)[2])
             i += 1
         elseif args[i] == "--keyframes-only"
             keyframes_only = true
@@ -72,7 +71,7 @@ function parse_args(args)
             error("Unknown argument: $(args[i])")
         end
     end
-    results_dir === nothing &&
+    (results_dir === nothing || isempty(results_dir)) &&
         error("Pass --results-dir <dir> to specify the output directory.")
     return (; results_dir, keyframes_only)
 end
@@ -158,7 +157,7 @@ function wave_hamiltonian(x, params)
     c2 = params.c^2
     m2 = params.m^2
     β = params.β
-    E = 0.0
+    E = zero(eltype(x))
     @inbounds for i in 1:N
         ip = i == N ? 1 : i + 1
         dq = (q[ip] - q[i]) / h
@@ -167,33 +166,18 @@ function wave_hamiltonian(x, params)
     return h * E
 end
 
-function wave_grad_H!(g, t, x, params)
+function wave_fom_rhs!(dx, t, x, params)
     N = length(x) ÷ 2
     q = @view x[1:N]
     p = @view x[(N + 1):2N]
-    h = params.h
-    inv_h2 = params.c^2 / h^2
+    inv_h2 = params.c^2 / params.h^2
     m2 = params.m^2
     β = params.β
     @inbounds for i in 1:N
         im = i == 1 ? N : i - 1
         ip = i == N ? 1 : i + 1
-        g[i] = h * (-inv_h2 * (q[ip] - 2 * q[i] + q[im]) + m2 * q[i] + β * q[i]^3)
-    end
-    @inbounds for i in 1:N
-        g[N + i] = h * p[i]
-    end
-    return g
-end
-
-function wave_fom_rhs!(dx, t, x, params)
-    N = length(x) ÷ 2
-    g = similar(x)
-    wave_grad_H!(g, t, x, params)
-    inv_h = 1.0 / params.h
-    @inbounds for i in 1:N
-        dx[i] = inv_h * g[N + i]
-        dx[N + i] = -inv_h * g[i]
+        dx[i] = p[i]
+        dx[N + i] = inv_h2 * (q[ip] - 2 * q[i] + q[im]) - m2 * q[i] - β * q[i]^3
     end
     return dx
 end
