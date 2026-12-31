@@ -29,9 +29,10 @@ with compatible solvers.
   indices and matrices (`get_DEIM_indices`, `get_DEIM_interpolation_matrix`) with HDF5 persistence
   (`save_DEIM_interpolation_matrix`, `load_DEIM_interpolation_matrix`), and construct
   structure-preserving reduced Hamiltonians with `SymplecticDEIM` and `hamiltonian_gradient!`.
-- **Reduced Hamiltonian problem emission**: Emit `GeometricEquations.ODEProblem` and
-  `GeometricEquations.PODEProblem` instances from a `ReducedBasis` or `SymplecticDEIM` system via
-  `reduced_ode` and `reduced_pode`.
+- **Reduced Hamiltonian problem emission**: Emit `GeometricEquations.ODEProblem` instances from
+  any `ReducedBasis` or `SymplecticDEIM` system via `reduced_ode`, and
+  `GeometricEquations.PODEProblem` instances from a symplectic (PSD) `ReducedBasis` or
+  `SymplecticDEIM` system via `reduced_pode`.
 - **Reduced grid tensors (`ReducedTensor`)**: Lazily project the first two indices of a rank-3
   `MultiIndexArrays.GridTensor` along its periodic stencil.
 - **HDF5 persistence and Makie diagnostics**: Save and load `ReducedBasis` objects with `h5save`,
@@ -48,7 +49,14 @@ with compatible solvers.
 
 ## Quick Start
 
-The example below constructs a symplectic reduced basis from a stacked canonical snapshot matrix
+The example below imports `ReducedComplexityModeling` directly, so add it to your active
+environment if it is not installed yet:
+
+```julia
+]add ReducedComplexityModeling
+```
+
+It constructs a symplectic reduced basis from a stacked canonical snapshot matrix
 $S = [Q; P] \in \mathbb{R}^{2N \times m}$, projects an initial condition, evaluates the projection
 error, and emits reduced Hamiltonian problems:
 
@@ -75,7 +83,8 @@ ode_prob = reduced_ode(b, oscillator!, (0.0, 10.0), 0.01, z0)
 pode_prob = reduced_pode(b, oscillator!, (0.0, 10.0), 0.01, z0)
 ```
 
-With a `Makie` backend loaded, plot the spectrum stored in `b.Λ`:
+To plot the spectrum stored in `b.Λ`, install a `Makie` backend such as `CairoMakie`
+(`]add CairoMakie`) and load it alongside `ReducedBasisMethods`:
 
 ```julia
 using ReducedBasisMethods, CairoMakie
