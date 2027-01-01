@@ -14,6 +14,13 @@ using ReducedComplexityModeling: Parameter, ParameterSpace, project
 
 const IMG2WEBP = something(Sys.which("img2webp"), "/opt/homebrew/bin/img2webp")
 
+function require_img2webp(img2webp::AbstractString = IMG2WEBP)
+    isfile(img2webp) || error(
+        "img2webp not found on PATH or at $(img2webp); install webp or pass --keyframes-only"
+    )
+    return img2webp
+end
+
 struct ThemeSpec
     name::String
     bg::String
@@ -277,6 +284,7 @@ function compute_wave_rom()
 end
 
 function render_wave_rom(data, th::ThemeSpec, outdir::String; keyframes_only::Bool)
+    keyframes_only || require_img2webp()
     n_total = length(data.ts)
     frame_indices = unique(round.(Int, range(1, n_total; length = 180)))
     n_frames = length(frame_indices)
@@ -423,22 +431,23 @@ function render_wave_rom(data, th::ThemeSpec, outdir::String; keyframes_only::Bo
         return out
     end
 
-    frame_dir = mktempdir()
-    frame_paths = String[]
-    for k in 1:n_frames
-        k_obs[] = k
-        fp = joinpath(frame_dir, "frame_$(lpad(k, 4, '0')).png")
-        save(fp, fig; px_per_unit = 1.25)
-        push!(frame_paths, fp)
-    end
     out = joinpath(outdir, "symplectic_psd_$(th.name).webp")
-    encode_webp(frame_paths, out, 22)
-    rm(frame_dir; recursive = true, force = true)
+    mktempdir() do frame_dir
+        frame_paths = String[]
+        for k in 1:n_frames
+            k_obs[] = k
+            fp = joinpath(frame_dir, "frame_$(lpad(k, 4, '0')).png")
+            save(fp, fig; px_per_unit = 1.25)
+            push!(frame_paths, fp)
+        end
+        encode_webp(frame_paths, out, 22)
+    end
     return out
 end
 
 function main(args = ARGS)
     opts = parse_args(args)
+    opts.keyframes_only || require_img2webp()
     data = compute_wave_rom()
     for th in (DARK_THEME, LIGHT_THEME)
         out = render_wave_rom(data, th, opts.results_dir; keyframes_only = opts.keyframes_only)
