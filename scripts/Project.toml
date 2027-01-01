@@ -1,0 +1,13 @@
+[deps]
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+GeometricIntegrators = "dcce2d33-59f6-5b8d-9047-0defad88ae06"
+ReducedBasisMethods = "91da5cd7-58ae-4d67-87db-f03d1c8da121"
+ReducedComplexityModeling = "abb4722c-1d8e-48eb-a3bd-45b3116bfaba"
+
+[sources]
+ReducedBasisMethods = {path = ".."}
+
+[compat]
+CairoMakie = "0.15"
+GeometricIntegrators = "0.18.6, 0.19"
+ReducedComplexityModeling = "0.6"

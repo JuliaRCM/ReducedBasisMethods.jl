@@ -35,5 +35,5 @@ Manifest.toml
 # Test run output
 Presentations/*.png
 Presentations/*.pdf
-runs/*.h5
-runs/*.pdf
+/runs
+/results
